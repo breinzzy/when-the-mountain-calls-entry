@@ -12,6 +12,12 @@
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+//
+// The four screenshots in screenshots/ are deterministic renders of the submitted code:
+// game/src/shots.js stages them from ?shot=cover|quest|return|death&seed=4177 (see
+// shots.json) with a real-rules autopilot, so the cover shows the choice panel, the
+// quest shot the true clue, the return shot the pass changed by the avalanche, and the
+// death shot the outcome panel. Re-render them after any render.js change.
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';
