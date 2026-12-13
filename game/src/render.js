@@ -1,7 +1,7 @@
 // render.js — drawing only: the world's state and the current screen in, pixels out.
 // A fixed 1280x480 canvas: the ASCII map on the left, the quest and the choices on the
 // right, so the whole game reads at a glance — and reads when the screenshot is shrunk.
-import { COLOURS, FOES, GEAR, REGIONS, VIEW } from './config.js';
+import { BIOMES, COLOURS, FOES, GEAR, REGIONS, VIEW } from './config.js';
 import { encounterChoices } from './encounters.js';
 import { regionAt } from './pass.js';
 
@@ -51,14 +51,18 @@ export function createRenderer(canvas) {
     return tile;
   }
 
-  function tileColour(tile) {
+  // Floor, trail and shrub take the biome colour of the region they sit in; the hazard
+  // tiles keep their own colours everywhere, so ice, gap and rubble always read as danger.
+  function tileColour(tile, regionId) {
     if (tile === '#') return COLOURS.rock;
     if (tile === '~') return COLOURS.ice;
     if (tile === '=') return COLOURS.gap;
     if (tile === ' ') return '#2e3448';
     if (tile === '%') return COLOURS.rubble;
+    if (tile === ':') return '#e0cfa8';
+    const biome = BIOMES[regionId];
+    if (biome && (tile === '.' || tile === ',' || tile === '"')) return biome.floor;
     if (tile === '"') return COLOURS.green;
-    if (tile === ':') return '#b8a888';
     if (tile === ',') return COLOURS.trail;
     return COLOURS.floor;
   }
@@ -73,17 +77,20 @@ export function createRenderer(canvas) {
     if (state.storm) text('STORM — THE PASS HAS CHANGED', 1080, 18, HUD_FONT, COLOURS.banner, 'left');
   }
 
-  function dimColour(tile) {
-    // Past vision the map stays readable — dim, never black. The map must read at a glance.
-    if (tile === '#') return '#3d4252';
-    if (tile === '~') return '#4a6a72';
-    if (tile === '=') return '#6b4f33';
+  function dimColour(tile, regionId) {
+    // Past vision the map stays readable — dim, never black. The map must read at a glance,
+    // and each biome keeps its own dim so the nine regions stay nine places.
+    if (tile === '#') return '#4a5064';
+    if (tile === '~') return '#4a7a82';
+    if (tile === '=') return '#7d5a33';
     if (tile === ' ') return '#2e3448';
-    if (tile === '%') return '#6b5f45';
+    if (tile === '%') return '#7d6c45';
+    if (tile === ':') return '#8a7d63';
+    const biome = BIOMES[regionId];
+    if (biome && (tile === '.' || tile === ',' || tile === '"')) return biome.dim;
     if (tile === '"') return '#4a6b4f';
-    if (tile === ':') return '#7a6f5c';
-    if (tile === ',') return '#4c483d';
-    return '#6b6455';
+    if (tile === ',') return '#5c584c';
+    return '#7d7663';
   }
 
   function drawMap(state) {
@@ -99,18 +106,19 @@ export function createRenderer(canvas) {
         ctx.font = MAP_FONT;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = seen ? tileColour(tile) : dimColour(tile);
+        ctx.fillStyle = seen ? tileColour(tile, regionAt(x, y)) : dimColour(tile, regionAt(x, y));
         ctx.fillText(cellGlyph(tile), mapX + x * cellW + cellW / 2, mapY + y * cellH + cellH / 2);
       }
     }
-    // Region numbers, one per room, so the nine regions read at a glance.
+    // Region labels, number and name in the biome colour, so the nine regions read as
+    // nine named places at a glance — and at thumbnail size.
     for (const region of REGIONS) {
       const rect = state.pass.regionRect(region.id);
-      ctx.font = MAP_FONT;
-      ctx.textAlign = 'center';
+      ctx.font = 'bold 11px "Courier New", monospace';
+      ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#565d75';
-      ctx.fillText(String(region.id), mapX + rect.x0 * cellW + cellW / 2, mapY + rect.y0 * cellH + cellH / 2);
+      ctx.fillStyle = BIOMES[region.id].floor;
+      ctx.fillText(`${region.id} ${region.name}`, mapX + rect.x0 * cellW + 2, mapY + rect.y0 * cellH + cellH / 2);
     }
     // Entities (gear, clues, food, the prize) — hidden past vision.
     for (const entity of state.pass.entities) {
@@ -153,18 +161,22 @@ export function createRenderer(canvas) {
     if (!state.choice) return;
     const foe = state.choice;
     const info = encounterChoices(state, foe);
+    // The panel is sized for all four choices: title plus four lines, every line inside
+    // the border, nothing cut at the bottom bar. The odds are the game — they stay visible.
     const x = VIEW.mapX;
-    const y = 348;
+    const y = 326;
     const w = 864;
-    const h = 112;
-    ctx.fillStyle = 'rgba(18, 21, 29, 0.94)';
+    const h = 134;
+    ctx.fillStyle = 'rgba(16, 19, 28, 0.96)';
     ctx.fillRect(x, y, w, h);
     ctx.strokeStyle = COLOURS.banner;
     ctx.lineWidth = 2;
     ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
-    text(`${info.def.name} BESIDE YOU — HP ${foe.hp} · hits ${info.def.dmg} · CHOOSE:`, x + 12, y + 24, BIG_FONT, COLOURS.banner);
+    text(`${info.def.name} BESIDE YOU — HP ${foe.hp} · hits ${info.def.dmg} · CHOOSE (odds shown):`, x + 14, y + 24, BIG_FONT, COLOURS.banner);
     info.choices.forEach((choice, i) => {
-      text(`${choice.num} ${choice.label} — ${choice.detail}`, x + 12, y + 50 + i * 22, HUD_FONT, i === 0 ? COLOURS.text : COLOURS.dim);
+      const cy = y + 52 + i * 22;
+      text(choice.num, x + 14, cy, 'bold 14px "Courier New", monospace', COLOURS.banner);
+      text(`${choice.label} — ${choice.detail}`, x + 38, cy, 'bold 13px "Courier New", monospace', i === 3 ? COLOURS.green : COLOURS.text);
     });
   }
 
@@ -174,8 +186,19 @@ export function createRenderer(canvas) {
     const line = (value, font, color) => { text(value, x, y, font || HUD_FONT, color || COLOURS.text); y += 17; };
     const quest = state.quest;
     line(`SEED ${state.seed}   TURN ${state.turn}`, BIG_FONT, COLOURS.bright);
+    line('9 regions · 3 quests · 5 gear · 5 foes', HUD_FONT, COLOURS.dim);
     const region = regionAt(state.player.x, state.player.y);
     line(`REGION ${region || '—'}/9 — ${region > 0 ? REGIONS[region - 1].name : 'THE PASS'}`, HUD_FONT, COLOURS.text);
+    // The campaign arc, always on screen: gear up, do the quest, escape the changed pass.
+    const stage = state.questDone ? 3 : state.clueTrue || state.carried.length >= 2 ? 2 : 1;
+    const stages = ['1 GEAR UP', '2 THE QUEST', '3 ESCAPE'];
+    let stageX = x;
+    stages.forEach((label, i) => {
+      const shown = i + 1 === stage ? `[${label}]` : label;
+      text(shown, stageX, y, 'bold 12px "Courier New", monospace', i + 1 === stage ? COLOURS.quest : COLOURS.dim);
+      stageX += shown.length * 7.2 + 14;
+    });
+    y += 17;
     y += 4;
     line(`QUEST: ${quest.verb}`, BIG_FONT, COLOURS.quest);
     if (quest.need) line(`needs ${GEAR[quest.need].name} at the vault`, HUD_FONT, COLOURS.dim);
@@ -188,14 +211,16 @@ export function createRenderer(canvas) {
     line(`TORCH: ${state.torch.toUpperCase()} (T)   GEAR: ${state.carried.length ? state.carried.map((k) => GEAR[k].name).join(', ') : 'none yet'}`, HUD_FONT, COLOURS.text);
     y += 4;
     line('— LOG —', HUD_FONT, COLOURS.dim);
-    state.log.slice(-5).forEach((entry) => wrap(entry, 52).slice(0, 2).forEach((l) => line(l, HUD_FONT, COLOURS.dim)));
+    state.log.slice(-4).forEach((entry) => wrap(entry, 52).slice(0, 2).forEach((l) => line(l, HUD_FONT, COLOURS.dim)));
     y += 4;
-    line('@ you  g goat  w wolf  B bear  W wraith', HUD_FONT, COLOURS.dim);
-    line('~ ice:CRAMPONS  = gap:ROPE  dark:LANTERN', HUD_FONT, COLOURS.dim);
-    line('% clue  * prize  ! gear  r food  o oil', HUD_FONT, COLOURS.dim);
+    // The rules, printed on every frame: who is who, what gear opens what, and the choice.
+    line('@ DARA  g goat  w wolf  B bear  W wraith', HUD_FONT, COLOURS.text);
+    line('~ ice:CRAMPONS  = gap:ROPE  dark:LANTERN', HUD_FONT, COLOURS.text);
+    line('% clue  * prize  ! gear  r food  o oil', HUD_FONT, COLOURS.text);
+    line('Every foe: 1 FIGHT · 2 SNEAK · 3 LURE · 4 GEAR', 'bold 12px "Courier New", monospace', COLOURS.banner);
+    line('Odds shown before you choose. Death ends the run.', HUD_FONT, COLOURS.text);
     y += 4;
-    line('All art: original ASCII, drawn in code.', HUD_FONT, COLOURS.dim);
-    line('No asset pack. No fork. (itch.io: none used)', HUD_FONT, COLOURS.dim);
+    line('All art: original ASCII, drawn in code. No asset pack, no fork.', HUD_FONT, COLOURS.dim);
   }
 
   function drawBottomBar() {
@@ -214,17 +239,18 @@ export function createRenderer(canvas) {
     ctx.fillStyle = COLOURS.rock;
     mountain.forEach((row, i) => ctx.fillText(row, 300, 130 + i * 24));
     text('WHEN THE MOUNTAIN CALLS', 640, 80, TITLE_FONT, COLOURS.bright, 'center');
-    text('an ASCII roguelike in nine regions', 640, 112, BIG_FONT, COLOURS.dim, 'center');
+    text('9 regions · 3 quests · 5 gear · 5 foes · odds shown', 640, 112, BIG_FONT, COLOURS.banner, 'center');
     const lines = [
       `DARA, 27, salt porter of Kaldera, crosses the pass — ${state.quest.verb.toLowerCase()} —`,
       `because her brother's caravan never came home. One adventurer (@), one keyboard turn`,
-      `at a time. Each seed sets one quest; a true clue points the way; gear opens the danger;`,
-      `and the pass is changed when you turn back through it. Death ends the run.`,
+      `at a time. The campaign: 1 GEAR UP, 2 THE QUEST, 3 ESCAPE the changed pass.`,
+      `A true clue points the way (a torn note lies); gear opens the danger; the pass is`,
+      `changed by rockfall when you turn back. Death ends the run — graded, with a debrief.`,
       '',
       `SEED ${state.seed} — ${state.quest.verb} (${state.quest.need ? 'needs ' + GEAR[state.quest.need].name : 'carry it out'})`,
       '',
-      'Arrows / HJKL move · . wait · 1 fight · 2 sneak · 3 lure · T torch · R new seed',
-      'Every foe beside you offers a choice — fight, sneak or lure — with the odds shown.',
+      'Arrows / HJKL move · . wait · 1 fight · 2 sneak · 3 lure · 4 gear · T torch · R new seed',
+      'Every foe beside you offers a choice — fight, sneak, lure or gear — with the odds shown.',
       '',
       'Press ENTER to cross the pass.',
     ];
@@ -232,25 +258,36 @@ export function createRenderer(canvas) {
     text('All art: original ASCII, drawn in code. No asset pack. No fork.', 640, 462, HUD_FONT, COLOURS.dim, 'center');
   }
 
+  // The debrief: how the crossing ended, graded, with the run's own log and seed —
+  // full-frame, so the outcome reads at a glance and the next seed is one key away.
   function drawOutcome(state, title, titleColour) {
     ctx.fillStyle = 'rgba(13, 15, 20, 0.97)';
     ctx.fillRect(0, 0, 1280, 480);
-    ctx.fillStyle = 'rgba(18, 21, 29, 0.98)';
-    ctx.fillRect(240, 90, 800, 300);
+    ctx.fillStyle = 'rgba(16, 19, 28, 0.98)';
+    ctx.fillRect(120, 36, 1040, 424);
     ctx.strokeStyle = titleColour;
     ctx.lineWidth = 2;
-    ctx.strokeRect(241, 91, 798, 298);
-    const outcome = state.outcome || { cause: '', turns: state.turn, regions: state.visited.size, gear: state.carried, questDone: state.questDone };
-    text(title, 640, 150, TITLE_FONT, titleColour, 'center');
-    const lines = [
-      `${outcome.cause}`,
-      '',
-      `Turns: ${outcome.turns}   Regions visited: ${outcome.regions}/9   Gear found: ${outcome.gear.length ? outcome.gear.map((k) => GEAR[k].name).join(', ') : 'none'}`,
-      `Quest: ${state.quest.verb} — ${outcome.questDone ? 'DONE' : 'not done'}   Seed: ${state.seed}`,
-      '',
-      'Press R for a new seed.',
+    ctx.strokeRect(121, 37, 1038, 422);
+    const outcome = state.outcome || { cause: '', turns: state.turn, regions: state.visited.size, gear: state.carried, questDone: state.questDone, grade: 'D', hp: state.player.hp, rations: state.rations };
+    text(title, 640, 104, TITLE_FONT, titleColour, 'center');
+    text(outcome.cause, 640, 136, BIG_FONT, COLOURS.text, 'center');
+    // The grade, big, on the left; the run's numbers beside it.
+    text('GRADE', 300, 196, HUD_FONT, COLOURS.dim, 'center');
+    text(outcome.grade || 'D', 300, 268, 'bold 84px "Courier New", monospace', titleColour, 'center');
+    const rows = [
+      `DARA, 27, salt porter of Kaldera — seed ${state.seed}`,
+      `Quest: ${state.quest.verb} — ${outcome.questDone ? 'DONE' : 'not done'}`,
+      `Turns: ${outcome.turns}   Regions visited: ${outcome.regions}/9`,
+      `Gear found: ${outcome.gear.length ? outcome.gear.map((k) => GEAR[k].name).join(', ') : 'none'}`,
+      `HP left: ${outcome.hp ?? state.player.hp}/${state.player.maxHp}   Rations left: ${outcome.rations ?? state.rations}`,
+      `The pass ${state.changed ? 'CHANGED on the way back (rockfall + storm)' : 'never changed — the quest was not done'}`,
     ];
-    lines.forEach((row, i) => text(row, 640, 200 + i * 26, i === 0 ? BIG_FONT : HUD_FONT, i === 0 ? COLOURS.text : COLOURS.dim, 'center'));
+    rows.forEach((row, i) => text(row, 470, 196 + i * 26, i === 0 ? BIG_FONT : HUD_FONT, i === 0 ? COLOURS.bright : COLOURS.text));
+    text('— THE RUN, IN ITS OWN WORDS —', 640, 372, HUD_FONT, COLOURS.dim, 'center');
+    state.log.slice(-3).forEach((entry, i) => {
+      wrap(entry, 110).slice(0, 1).forEach((l) => text(l, 640, 394 + i * 18, HUD_FONT, COLOURS.dim, 'center'));
+    });
+    text('Press R for a new seed — a new quest, a new pass.', 640, 456, BIG_FONT, COLOURS.banner, 'center');
   }
 
   /** Paint one frame for the screen the game is on. */

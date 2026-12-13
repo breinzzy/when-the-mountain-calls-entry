@@ -7,11 +7,25 @@ export const TILE = {
 };
 
 export const COLOURS = {
-  bg: '#0d0f14', panel: '#12151d', panelEdge: '#2a3040', text: '#d8d3c3', dim: '#8a8578',
-  bright: '#f5e9c8', gold: '#e8b93c', red: '#e05a4e', green: '#7dc383', blue: '#6fb3e0',
-  rock: '#5a5f6e', floor: '#9a917e', trail: '#6e6a5c', ice: '#7fd4e0', gap: '#c98a4b',
-  dark: '#3a3f52', rubble: '#a08a5a', player: '#ffd94a', enemy: '#ff6b5e', beast: '#ff8c42',
+  bg: '#10131c', panel: '#161a26', panelEdge: '#2a3040', text: '#ece5d0', dim: '#a49e8d',
+  bright: '#fff3d0', gold: '#e8b93c', red: '#e05a4e', green: '#7dc383', blue: '#6fb3e0',
+  rock: '#7a8095', floor: '#c9bfa5', trail: '#8f8875', ice: '#7fd4e0', gap: '#e09a4b',
+  dark: '#3a3f52', rubble: '#c2a15a', player: '#ffd94a', enemy: '#ff6b5e', beast: '#ff8c42',
   wraith: '#b9a7ff', gear: '#ffd94a', clue: '#7fd4e0', quest: '#ff5d8f', banner: '#ffb347',
+};
+
+// Biome tints: each region paints its floor in its own colour, bright inside vision and
+// a readable dim past it, so the nine regions read as nine places at thumbnail size.
+export const BIOMES = {
+  1: { floor: '#5fae6b', dim: '#3f6547' }, // Pine Gate — pine green
+  2: { floor: '#a8b545', dim: '#717a3c' }, // Goat Trail — meadow
+  3: { floor: '#c2b299', dim: '#85775f' }, // Scree Field — scree tan
+  4: { floor: '#7fd4e0', dim: '#4d828b' }, // Frozen Falls — ice cyan
+  5: { floor: '#a78bda', dim: '#6a5a8f' }, // Old Shrine — shrine violet
+  6: { floor: '#7d9cc4', dim: '#526886' }, // Wind Gap — wind slate
+  7: { floor: '#d09a5f', dim: '#855f38' }, // Bear Hollow — hollow brown
+  8: { floor: '#e06ba8', dim: '#8f476b' }, // Hollow Vault — vault magenta
+  9: { floor: '#e8b93c', dim: '#947828' }, // Summit Gate — summit gold
 };
 
 // The nine regions of Kaldera Pass, in reading order. Region 8 is always the quest site;

@@ -57,6 +57,17 @@ export function createWorld(seed) {
     state.screen = SCREEN_PLAY;
   }
 
+  // The debrief grade: how the crossing went, from what the run actually did.
+  function grade() {
+    const score = state.visited.size * 10 + state.carried.length * 8
+      + (state.questDone ? 40 : 0) + Math.max(0, state.player.hp) * 2 - Math.floor(state.turn / 10);
+    if (score >= 140) return 'S';
+    if (score >= 110) return 'A';
+    if (score >= 80) return 'B';
+    if (score >= 50) return 'C';
+    return 'D';
+  }
+
   function die(cause) {
     state.screen = SCREEN_OVER;
     state.outcome = {
@@ -66,6 +77,9 @@ export function createWorld(seed) {
       gear: [...state.carried],
       questDone: state.questDone,
       seed: state.seed,
+      grade: grade(),
+      hp: 0,
+      rations: state.rations,
     };
     log(`You die: ${cause}.`);
   }
@@ -214,7 +228,7 @@ export function createWorld(seed) {
     if (nx === pass.exit.x && ny === pass.exit.y) {
       if (state.questDone) {
         state.screen = SCREEN_WON;
-        state.outcome = { cause: 'escaped', turns: state.turn, regions: state.visited.size, gear: [...state.carried], questDone: true, seed: state.seed };
+        state.outcome = { cause: 'escaped through the Summit Gate', turns: state.turn, regions: state.visited.size, gear: [...state.carried], questDone: true, seed: state.seed, grade: grade(), hp: state.player.hp, rations: state.rations };
         log('You walk out of the Summit Gate, alive, the quest done.');
         return 'won';
       }

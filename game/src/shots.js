@@ -1,8 +1,10 @@
-// shots.js — the screenshot scenes behind ?shot=cover|quest|return|death.
+// shots.js — the screenshot scenes behind ?shot=cover|map|encounter|debrief.
 // Each one plays the real rules forward from a fresh world for a fixed script, steered by
 // a simple autopilot (breadth-first path to the next objective, a fixed policy for the
 // encounters it meets), so the frame is what a short game really looks like and the same
-// seed always gives the same frame.
+// seed always gives the same frame. The four frames are four different moments: the
+// return through the changed pass, the biome map early on, the four-choice encounter,
+// and the graded debrief.
 import { isPassable } from './pass.js';
 
 const MAX_TURNS = 900;
@@ -115,35 +117,47 @@ function info(state) {
 
 /**
  * Set `world` to the named scene and return the screen to draw and a summary for the
- * screenshot harness. cover: mid-pass, choice open against a wolf. quest: the true clue
- * just read. return: the quest done, the pass changed, on the low road back. death: a
- * reckless run that ends with the mountain keeping its porter.
+ * screenshot harness. cover: the return — quest done, pass changed, storm in, full gear,
+ * on the low road back. map: early, torch high, the nine biome regions labelled.
+ * encounter: beside the Pale Bear with all four choices and their odds open. debrief:
+ * a reckless run that ends with the mountain keeping its porter, graded.
  */
 export function stageShot(name, world) {
   const state = world.state;
   world.reset();
   state.screen = 'play';
-  if (name === 'quest') {
-    drive(world, [entityTarget('gear', 'crampons'), entityTarget('gear', 'rope'), entityTarget('clue', 'true')], 'careful', (s) => s.clueTrue);
+  if (name === 'map') {
+    world.cycleTorch(); // low -> high: far sight for the map frame
+    drive(world, [entityTarget('gear', 'crampons')], 'careful', (s) => s.carried.includes('crampons'));
+    if (state.choice) world.choose(state.rations > 2 ? 3 : 2);
     return { screen: 'play', info: info(state) };
   }
-  if (name === 'return') {
+  if (name === 'encounter') {
     drive(world, [
       entityTarget('gear', 'crampons'), entityTarget('gear', 'rope'), entityTarget('gear', 'salt'),
-      entityTarget('clue', 'true'), entityTarget('gear', 'bell'), entityTarget('quest'),
-    ], 'careful', (s) => s.questDone);
-    // Walk the low road back toward the Summit Gate, a few turns into the changed pass.
-    const exit = { x: state.pass.exit.x, y: state.pass.exit.y };
-    let steps = 0;
-    while (steps < 8 && state.screen === 'play' && !state.choice) {
-      const path = bfsPath(state, exit.x, exit.y);
-      if (!path || path.length === 0) break;
-      world.step(path[0].dx, path[0].dy);
-      steps += 1;
+      entityTarget('clue', 'true'), entityTarget('gear', 'bell'),
+    ], 'careful', (s) => s.carried.includes('bell') && s.carried.includes('salt'));
+    // Stand beside the Pale Bear (the bell answers it: four choices) — or a wraith,
+    // which the salt answers the same way.
+    for (const kind of ['beast', 'wraith']) {
+      let guard = 0;
+      while (state.screen === 'play' && guard < 300) {
+        if (state.choice && state.choice.kind === kind) return { screen: 'play', info: info(state) };
+        if (state.choice) { world.choose(state.rations > 2 ? 3 : 2); guard += 1; continue; }
+        const foe = nearestFoe(state, kind);
+        if (!foe) break;
+        const spot = besideFoe(state, foe);
+        if (!spot) break;
+        const path = bfsPath(state, spot.x, spot.y);
+        if (!path || path.length === 0) { world.step(0, 0); guard += 1; continue; }
+        world.step(path[0].dx, path[0].dy);
+        guard += 1;
+      }
+      if (state.choice && state.choice.kind === kind) return { screen: 'play', info: info(state) };
     }
     return { screen: 'play', info: info(state) };
   }
-  if (name === 'death') {
+  if (name === 'debrief') {
     // Reckless: hunt every foe and always fight. The mountain answers.
     drive(world, [
       (s) => { const foe = nearestFoe(s); return foe ? besideFoe(s, foe) : null; },
@@ -163,22 +177,21 @@ export function stageShot(name, world) {
     }
     return { screen: state.screen, info: info(state) };
   }
-  // cover: gear up, read the true clue, then stand beside a wolf with the choice open.
-  drive(world, [entityTarget('gear', 'crampons'), entityTarget('gear', 'rope'), entityTarget('clue', 'true')], 'careful', (s) => s.clueTrue && s.carried.includes('crampons') && s.carried.includes('rope'));
-  if (!state.choice) {
-    const foe = nearestFoe(state, 'wolf') || nearestFoe(state);
-    if (foe) {
-      const spot = besideFoe(state, foe);
-      if (spot) {
-        const path = bfsPath(state, spot.x, spot.y);
-        if (path) {
-          for (const step of path) {
-            if (state.choice) break;
-            world.step(step.dx, step.dy);
-          }
-        }
-      }
-    }
+  // cover: gear up, read the true clue, do the quest, then walk the low road back
+  // through the changed pass — storm in, full gear, choice closed, rules on screen.
+  drive(world, [
+    entityTarget('gear', 'crampons'), entityTarget('gear', 'rope'), entityTarget('gear', 'salt'),
+    entityTarget('clue', 'true'), entityTarget('gear', 'bell'), entityTarget('quest'),
+  ], 'careful', (s) => s.questDone);
+  const exit = { x: state.pass.exit.x, y: state.pass.exit.y };
+  let steps = 0;
+  while (steps < 14 && state.screen === 'play') {
+    if (state.choice) { world.choose(state.rations > 2 ? 3 : 2); steps += 1; continue; }
+    const path = bfsPath(state, exit.x, exit.y);
+    if (!path || path.length === 0) break;
+    world.step(path[0].dx, path[0].dy);
+    steps += 1;
   }
+  if (state.choice) world.choose(state.rations > 2 ? 3 : 2);
   return { screen: 'play', info: info(state) };
 }
