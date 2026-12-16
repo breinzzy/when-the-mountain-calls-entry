@@ -17,11 +17,11 @@
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 //
 // The four screenshots in screenshots/ are deterministic renders of the submitted code:
-// game/src/shots.js stages them from ?shot=cover|map|encounter|debrief&seed=4177 (see
-// shots.json) with a real-rules autopilot, so the cover shows the return through the
-// changed pass, the map shot the nine biome regions labelled, the encounter shot all
-// four choices with their odds, and the debrief the graded outcome. Re-render them
-// after any render.js change.
+// game/src/shots.js stages them from ?shot=cover|map|return|debrief&seed=4177 (see
+// shots.json) with a real-rules autopilot, so the cover leads with all four encounter
+// choices and their odds, the map shot shows the nine biome regions labelled, the
+// return shot the pass changed by the avalanche, and the debrief the graded outcome.
+// Re-render them after any render.js change.
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';

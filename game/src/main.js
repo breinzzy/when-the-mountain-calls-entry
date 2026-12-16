@@ -2,7 +2,7 @@
 // keyboard turn at a time, and the renderer paints what is there. The game moves between
 // four screens: title, play, game over and escaped.
 //
-// ?seed=N fixes the pass. ?shot=cover|map|encounter|debrief (with &seed=N) stages that scene
+// ?seed=N fixes the pass. ?shot=cover|map|return|debrief (with &seed=N) stages that scene
 // instead of running the loop, paints it twice and sets window.__shotReady for a screenshot.
 import { createWorld, SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE, SCREEN_WON } from './world.js';
 import { createInput, interpret } from './input.js';

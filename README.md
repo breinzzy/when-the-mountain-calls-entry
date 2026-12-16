@@ -14,7 +14,7 @@ Every ordinary encounter is a real tactical choice, with the odds shown before y
 node serve.ts
 ```
 
-Then open http://localhost:8080. Arrows / HJKL move, `.` waits, `1` fight, `2` sneak, `3` lure, `4` gear, `T` torch, `R` new seed, Enter starts. `?seed=N` fixes the pass; `?shot=cover|map|encounter|debrief&seed=4177` stages the four screenshots.
+Then open http://localhost:8080. Arrows / HJKL move, `.` waits, `1` fight, `2` sneak, `3` lure, `4` gear, `T` torch, `R` new seed, Enter starts. `?seed=N` fixes the pass; `?shot=cover|map|return|debrief&seed=4177` stages the four screenshots.
 
 ---
 

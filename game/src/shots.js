@@ -1,10 +1,10 @@
-// shots.js — the screenshot scenes behind ?shot=cover|map|encounter|debrief.
+// shots.js — the screenshot scenes behind ?shot=cover|map|return|debrief.
 // Each one plays the real rules forward from a fresh world for a fixed script, steered by
 // a simple autopilot (breadth-first path to the next objective, a fixed policy for the
 // encounters it meets), so the frame is what a short game really looks like and the same
-// seed always gives the same frame. The four frames are four different moments: the
-// return through the changed pass, the biome map early on, the four-choice encounter,
-// and the graded debrief.
+// seed always gives the same frame. The four frames are four different moments, led by
+// the core mechanic: the four-choice encounter panel, the biome map early on, the
+// return through the changed pass, and the graded debrief.
 import { isPassable } from './pass.js';
 
 const MAX_TURNS = 900;
@@ -117,10 +117,10 @@ function info(state) {
 
 /**
  * Set `world` to the named scene and return the screen to draw and a summary for the
- * screenshot harness. cover: the return — quest done, pass changed, storm in, full gear,
- * on the low road back. map: early, torch high, the nine biome regions labelled.
- * encounter: beside the Pale Bear with all four choices and their odds open. debrief:
- * a reckless run that ends with the mountain keeping its porter, graded.
+ * screenshot harness. cover: beside the Pale Bear with all four choices and their odds
+ * open — the core mechanic first. map: early, torch high, the nine biome regions
+ * labelled. return: the quest done, pass changed, storm in, full gear, on the low road
+ * back. debrief: a reckless run that ends with the mountain keeping its porter, graded.
  */
 export function stageShot(name, world) {
   const state = world.state;
@@ -132,7 +132,7 @@ export function stageShot(name, world) {
     if (state.choice) world.choose(state.rations > 2 ? 3 : 2);
     return { screen: 'play', info: info(state) };
   }
-  if (name === 'encounter') {
+  if (name === 'cover' || name === 'encounter') {
     drive(world, [
       entityTarget('gear', 'crampons'), entityTarget('gear', 'rope'), entityTarget('gear', 'salt'),
       entityTarget('clue', 'true'), entityTarget('gear', 'bell'),
@@ -177,7 +177,7 @@ export function stageShot(name, world) {
     }
     return { screen: state.screen, info: info(state) };
   }
-  // cover: gear up, read the true clue, do the quest, then walk the low road back
+  // return: gear up, read the true clue, do the quest, then walk the low road back
   // through the changed pass — storm in, full gear, choice closed, rules on screen.
   drive(world, [
     entityTarget('gear', 'crampons'), entityTarget('gear', 'rope'), entityTarget('gear', 'salt'),
